@@ -127,6 +127,7 @@ class LiquidLens(private val dp: Float) {
             sh.setFloatUniform("blur", blur)
             sh.setFloatUniform("rimOn", if (rimOn) 1f else 0f)
             sh.setFloatUniform("convex", if (convex) 1f else 0f)
+            sh.setFloatUniform("rimWidth", 2.2f * dp)
             val a = Color.alpha(tint) / 255f
             sh.setFloatUniform("tint", Color.red(tint) / 255f * a, Color.green(tint) / 255f * a, Color.blue(tint) / 255f * a, a)
             sh.setFloatUniform("light", if (dark) 0f else 1f)
@@ -184,6 +185,7 @@ uniform float alpha;
 uniform float blur;
 uniform float rimOn;
 uniform float convex;
+uniform float rimWidth;
 
 // what is under the glass, optionally softened (frosted look): 13-tap disc blur, no ghost copies
 float4 look(float2 c) {
@@ -251,19 +253,24 @@ half4 main(float2 xy) {
     // glass body behind the refracted view
     float4 res = col + tint * (1.0 - col.a);
 
-    // ambient rim highlight: bright on the side facing the light, faintly dark opposite
-    float rim = 1.0 - smoothstep(0.0, 1.6, -sd);
-    float dl = dot(grad, normalize(float2(-0.35, -1.0)));
-    float lit = pow(abs(dl), 1.4) * rim * rimOn;
     float3 rgb = res.rgb;
     float a = res.a;
-    if (dl > 0.0) {
-        float w = lit * mix(0.55, 0.9, light);
-        rgb = rgb + float3(w, w, w) * (1.0 - rgb);
-        a = a + w * (1.0 - a);
-    } else {
-        rgb = rgb * (1.0 - lit * 0.18);
-        a = a + lit * 0.12 * (1.0 - a);
+    float dl = dot(grad, normalize(float2(-0.35, -1.0)));
+    if (rimOn > 0.5) {
+        // edge light (the same as in Lucent, after Kyant): light is ADDED to the picture under the
+        // rim, so the rim takes on the colour of what is behind it instead of a flat white line.
+        // Light from 45 degrees: the lit and the opposite side shine, the others less.
+        float e = clamp(1.0 + sd / max(rimWidth, 0.5), 0.0, 1.0);
+        e = e * e;
+        float f = abs(dot(grad, float2(-0.7071, -0.7071)));
+        float la = e * (0.35 + 0.65 * f) * mix(0.42, 0.59, light);
+        float3 c3 = rgb / max(a, 0.001);
+        float lum = dot(c3, float3(0.213, 0.715, 0.072));
+        c3 = mix(float3(lum, lum, lum), c3, 1.0 + 0.6 * e * 0.59);
+        float na = max(a, la * 0.7);
+        c3 = clamp(c3 + float3(la, la, la), 0.0, 1.0);
+        rgb = c3 * na;
+        a = na;
     }
     // domed (3D) glass: a bright glint near the top-left and a soft bevel along the rim
     if (convex > 0.5) {

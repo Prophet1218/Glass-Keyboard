@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.glasskeyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 32
-        versionName = "1.5.0"
+        versionCode = 33
+        versionName = "1.6.0"
     }
 
     // Fixed signing key kept in the project, so every build (GitHub or Android Studio)

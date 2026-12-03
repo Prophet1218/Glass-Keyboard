@@ -21,6 +21,10 @@ data class GlassParams(
     /** extra darkening of the keys only, 0..80 % */
     val keyDarken: Int = 0,
     val rim: Boolean = true,
+    /** colour fringing on the liquid glass (same switch as in Lucent, off by default) */
+    val dispersionOn: Boolean = false,
+    /** refraction strength, 0 / 0.5 / 1 / 1.5 / 2 (same steps as in Lucent) */
+    val refrScale: Float = 1f,
     val convex: Boolean = false,
     /** selection capsules (suggestion pill, accent picker): 0 liquid glass, 1 frosted glass */
     val lensStyle: Int = 0,
@@ -102,13 +106,15 @@ class Prefs(context: Context) {
         darken = sp.getInt(K_GLASS_DARK, 0),
         keyDarken = sp.getInt(K_KEY_DARK, 0),
         rim = b(K_RIM, true),
+        dispersionOn = b(K_DISP_ON, false),
+        refrScale = REFR_STEPS[sp.getInt(K_REFR_STEP, 2).coerceIn(0, REFR_STEPS.size - 1)] / 100f,
         convex = b(K_CONVEX, false),
         lensStyle = sp.getInt(K_LENS_STYLE, 0),
     )
 
     fun resetGlass() {
         sp.edit().remove(K_GLASS).remove(K_THEME).remove(K_HUE).remove(K_HUE_STRENGTH).remove(K_BLUR)
-            .remove(K_REFR_H).remove(K_REFR_OFF).remove(K_DISP).remove(K_GLASS_DARK).remove(K_KEY_DARK).remove(K_RIM).remove(K_CONVEX).remove(K_LENS_STYLE).remove(K_POPUP_GLASS).remove(K_POPUP_BLUR).remove(K_PREVIEW_GLASS).remove(K_TOOL_GLASS)
+            .remove(K_REFR_H).remove(K_REFR_OFF).remove(K_DISP).remove(K_DISP_ON).remove(K_REFR_STEP).remove(K_GLASS_DARK).remove(K_KEY_DARK).remove(K_RIM).remove(K_CONVEX).remove(K_LENS_STYLE).remove(K_POPUP_GLASS).remove(K_POPUP_BLUR).remove(K_PREVIEW_GLASS).remove(K_TOOL_GLASS)
             .remove(K_PANEL_OPACITY).remove(K_KEY_OPACITY).apply()
     }
 
@@ -190,6 +196,9 @@ class Prefs(context: Context) {
         const val K_REFR_H = "glass_refraction_height"
         const val K_REFR_OFF = "glass_refraction_offset"
         const val K_DISP = "glass_dispersion"
+        const val K_DISP_ON = "glass_dispersion_on"
+        const val K_REFR_STEP = "glass_refraction_step"
+        val REFR_STEPS = intArrayOf(0, 50, 100, 150, 200)
         const val K_GLASS_DARK = "glass_dark"
         const val K_KEY_DARK = "key_dark"
         const val K_RIM = "glass_rim"

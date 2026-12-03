@@ -47,8 +47,8 @@ class GlassTheme(
 
     // lens (refraction) parameters, in px
     val lensHeight get() = params.refrHeight / 3f * dp
-    val lensAmount get() = params.refrOffset / 4f * dp * (if (params.convex) 1.5f else 1f)
-    val lensDispersion get() = params.dispersion / 50f
+    val lensAmount get() = params.refrOffset / 4f * dp * (if (params.convex) 1.5f else 1f) * params.refrScale
+    val lensDispersion get() = if (params.dispersionOn) maxOf(params.dispersion, 10) / 50f else 0f
     /** Selection capsules made of frosted (matt) glass instead of liquid glass. */
     val lensFrosted get() = params.lensStyle == 1
 

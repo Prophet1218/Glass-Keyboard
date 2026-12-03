@@ -195,9 +195,9 @@ class SettingsActivity : Activity() {
         val glass = section("glass", T("Üveghatás"), T("Az üveg anyaga, elmosása, fénytörése és pereme"))
         glass.addView(choiceRow(T("Üveg típusa"), arrayOf(T("Folyékony üveg (fénytörés)"), T("Matt üveg (elmosás, fénytörés nélkül)"), T("Kikapcsolva (tömör felületek, üveg nélkül)")), Prefs.K_GLASS, 0))
         glass.addView(seekRow(T("Elmosás"), Prefs.K_BLUR, 0, 24, 2, ""))
-        glass.addView(seekRow(T("Fénytörés magassága"), Prefs.K_REFR_H, 12, 50, 30, ""))
-        glass.addView(seekRow(T("Fénytörés erőssége"), Prefs.K_REFR_OFF, 20, 120, 50, ""))
-        glass.addView(seekRow(T("Színszóródás (szivárványos perem)"), Prefs.K_DISP, 0, 100, 10, ""))
+        // the same two glass settings as in Lucent, with the same steps
+        glass.addView(choiceRow(T("Fénytörés – mennyire hajlítja meg az üveg a mögötte lévő képet"), Prefs.REFR_STEPS.map { if (it == 0) T("Ki") else "$it%" }.toTypedArray(), Prefs.K_REFR_STEP, 2))
+        glass.addView(switchRow(T("Színszóródás"), T("Szivárványos szélek a liquid glass felületeken"), Prefs.K_DISP_ON, false))
         glass.addView(switchRow(T("Fényív a pereme mentén"), T("Vékony fényív az üvegfelületek (gombok, lap, kijelölő) szélén"), Prefs.K_RIM, true))
         glass.addView(switchRow(T("Domború (3D) üveg"), T("Vastag, domború hatás: csillanás a peremen, erősebb fénytörés a széleken"), Prefs.K_CONVEX, false))
         glass.addView(actionRow(T("Alapértelmezett üvegbeállítások visszaállítása"), T("Az üveg típusa, árnyalata, színe, átlátszósága, az elmosás, a fénytörés és a színszóródás visszaáll az eredeti értékre.")) {

@@ -273,11 +273,16 @@ class CandidateBar(context: Context, private val onPick: (Candidate) -> Unit) : 
                     c, toolRect, r, 1f, 0.5f, 0f, 0f, 0f, t.params.rim, t.params.convex,
                     brighten(t.glassTint(scaled(if (t.dark) 0x33FFFFFF else 0x99FFFFFF.toInt())), press), t.dark, alpha,
                 )
-                // pressed liquid glass bends a little more, like a drop being pushed
-                else -> toolLens.drawRaw(
-                    c, toolRect, r, 1f, minOf(t.lensHeight, r * 0.6f), t.lensAmount * (0.4f + 0.35f * press), t.lensDispersion, 0f,
-                    t.params.rim, t.params.convex, brighten(t.glassTint(scaled(if (t.dark) 0x1FFFFFFF else 0x4DFFFFFF)), press), t.dark, alpha,
-                )
+                // Like Lucent's tab capsule: the bending stays in a band at the rim so the icon stays
+                // crisp, and while pressed the button turns into a clear magnifying drop.
+                else -> {
+                    val p = press.coerceAtMost(1f)
+                    val band = maxOf(r * 0.36f, 1f)
+                    toolLens.drawRaw(
+                        c, toolRect, r, 1f + 0.22f * p, band, minOf(t.lensAmount, band * 1.1f) * (0.55f + 0.45f * p), t.lensDispersion, 0f,
+                        t.params.rim, t.params.convex, clearer(t.glassTint(scaled(if (t.dark) 0x1FFFFFFF else 0x4DFFFFFF)), p), t.dark, alpha,
+                    )
+                }
             }
         }
         // the liquid buttons already show the icons (refracted); the others get them on top
@@ -295,6 +300,13 @@ class CandidateBar(context: Context, private val onPick: (Candidate) -> Unit) : 
             c.restore()
         }
         if (moving) postInvalidateOnAnimation()
+    }
+
+    /** The glass tint, clearer while pressed (the drop lets the magnified icon through). */
+    private fun clearer(c: Int, press: Float): Int {
+        if (press <= 0f) return c
+        val a = (Color.alpha(c) * (1f - 0.6f * press)).toInt().coerceIn(0, 255)
+        return (c and 0x00FFFFFF) or (a shl 24)
     }
 
     /** The glass tint, a little lighter while pressed. */
