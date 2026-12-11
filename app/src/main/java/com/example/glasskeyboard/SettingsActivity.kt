@@ -177,6 +177,7 @@ class SettingsActivity : Activity() {
         layoutSec.addView(seekRow(T("Gombok magassága"), Prefs.K_KEY_HEIGHT, 80, 130, 100, "%"))
         layoutSec.addView(seekRow(T("Térköz a billentyűzet alján (feljebb emeli a gombokat)"), Prefs.K_BOTTOM_GAP, 0, 60, 0, " dp"))
         layoutSec.addView(seekRow(T("Gombok sarkainak kerekítése (betűbuborékra is)"), Prefs.K_KEY_RADIUS, 0, 24, 10, " dp"))
+        if (android.os.Build.VERSION.SDK_INT >= 31) layoutSec.addView(switchRow(T("Funkciógombok a rendszer kiemelőszínében"), T("A Shift, a törlés, a ?123, az emoji, a pont és az Enter a telefon témájának színét veszi fel, mint a Gboardban"), Prefs.K_SYS_ACCENT, true))
         layoutSec.addView(seekRow(T("A billentyűzet felső sarkainak kerekítése"), Prefs.K_PANEL_RADIUS, 0, 40, 24, " dp"))
 
         // ---- 5. background & colours

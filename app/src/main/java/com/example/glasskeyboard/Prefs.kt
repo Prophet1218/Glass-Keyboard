@@ -67,6 +67,7 @@ class Prefs(context: Context) {
     val undoCorrection get() = b(K_UNDO_CORRECT, true)
     /** corner radius of the keys and the key preview balloon, dp */
     val keyRadius get() = sp.getInt(K_KEY_RADIUS, 10)
+    val sysAccent get() = sp.getBoolean(K_SYS_ACCENT, true)
     /** corner radius of the keyboard sheet's top corners, dp */
     val panelRadius get() = sp.getInt(K_PANEL_RADIUS, 24)
     /** background preset (GlassTheme.BACKGROUNDS): 0 glass, others solid colours */
@@ -170,6 +171,7 @@ class Prefs(context: Context) {
         const val K_AC_STRENGTH = "ac_strength"
         const val K_UNDO_CORRECT = "undo_correct"
         const val K_KEY_RADIUS = "key_radius"
+        const val K_SYS_ACCENT = "fn_keys_system_accent"
         const val K_PANEL_RADIUS = "panel_radius"
         const val K_HAPTICS = "haptics"
         const val K_THEME = "theme"

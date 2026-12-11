@@ -61,6 +61,8 @@ object Ui {
         "Fényív a pereme mentén" to "Light arc along the rim",
         "Fénytörés – mennyire hajlítja meg az üveg a mögötte lévő képet" to "Refraction – how strongly the glass bends what is behind it",
         "Színszóródás" to "Colour fringing",
+        "Funkciógombok a rendszer kiemelőszínében" to "Function keys in the system accent colour",
+        "A Shift, a törlés, a ?123, az emoji, a pont és az Enter a telefon témájának színét veszi fel, mint a Gboardban" to "Shift, delete, ?123, emoji, period and Enter take the colour of the phone's theme, like in Gboard",
         "Szivárványos szélek a liquid glass felületeken" to "Rainbow edges on the liquid glass surfaces",
         "Vékony fényív az üvegfelületek (gombok, lap, kijelölő) szélén" to "A thin light arc on the edge of glass surfaces (keys, sheet, capsule)",
         "Vastag, domború hatás: csillanás a peremen, erősebb fénytörés a széleken" to "Thick, convex look: glints on the rim, stronger refraction at the edges",

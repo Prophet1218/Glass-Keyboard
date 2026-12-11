@@ -378,7 +378,7 @@ class KeyboardView(context: Context, private val actions: KeyboardActions, priva
         val color = when {
             k.type == KeyType.ENTER && enterAccent -> GlassTheme.lerpColor(t.accent, t.accentPressed, p)
             k.type == KeyType.SHIFT && shift > 0 -> t.keyActive
-            k.special -> GlassTheme.lerpColor(t.keySpecial, t.keySpecialPressed, p)
+            k.special || k.fnPeriod -> GlassTheme.lerpColor(t.fnKey, t.fnKeyPressed, p)
             else -> GlassTheme.lerpColor(t.key, t.keyPressed, p)
         }
         val style = if (animations) pressStyle else 3
@@ -401,7 +401,7 @@ class KeyboardView(context: Context, private val actions: KeyboardActions, priva
             }
             t.fill.alpha = 255
         }
-        t.drawKey(c, r, if (style == 2) GlassTheme.lerpColor(color, if (k.special) t.keySpecial else t.key, p * 0.7f) else color)
+        t.drawKey(c, r, if (style == 2) GlassTheme.lerpColor(color, if (k.special || k.fnPeriod) t.fnKey else t.key, p * 0.7f) else color)
         // labels stay visible in trackpad (space-bar cursor) mode, they fade a little softer
         val dim = cursorDim(SystemClock.uptimeMillis())
         if (dim > 0f) {

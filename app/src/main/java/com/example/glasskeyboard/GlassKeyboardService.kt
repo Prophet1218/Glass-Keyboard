@@ -425,7 +425,7 @@ class GlassKeyboardService : InputMethodService(), KeyboardActions, EmojiActions
     }
 
     private fun applyTheme() {
-        val t = GlassTheme(this, prefs.theme, prefs.glassStyle, prefs.panelOpacity, prefs.keyOpacity, prefs.glass(), prefs.background, prefs.keyRadius.toFloat(), prefs.panelRadius.toFloat())
+        val t = GlassTheme(this, prefs.theme, prefs.glassStyle, prefs.panelOpacity, prefs.keyOpacity, prefs.glass(), prefs.background, prefs.keyRadius.toFloat(), prefs.panelRadius.toFloat(), prefs.sysAccent)
         theme = t
         if (root == null) return
         root?.theme = t

@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Build
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -32,6 +33,8 @@ class GlassTheme(
     keyRadiusDp: Float = -1f,
     /** corner radius of the sheet's top corners in dp */
     panelRadiusDp: Float = 24f,
+    /** function keys in the phone's accent colour (Material You), like Gboard */
+    sysAccent: Boolean = false,
 ) {
     /** the solid background colour of the preset, or 0 for glass */
     val bgColor: Int = BACKGROUNDS.getOrNull(bg)?.color ?: 0
@@ -71,6 +74,9 @@ class GlassTheme(
     var keyPressed = 0; private set
     var keySpecialPressed = 0; private set
     var popup = 0; private set
+    /** colour of the function keys (= [keySpecial], or the system accent colour) */
+    var fnKey = 0; private set
+    var fnKeyPressed = 0; private set
 
     init {
         if (liquid) {
@@ -127,7 +133,22 @@ class GlassTheme(
         keySpecial = withAlpha(keySpecial, keyAlpha)
         keyPressed = withAlpha(keyPressed, keyAlpha)
         keySpecialPressed = withAlpha(keySpecialPressed, keyAlpha)
+        fnKey = keySpecial
+        fnKeyPressed = keySpecialPressed
+        if (sysAccent && Build.VERSION.SDK_INT >= 31) try {
+            // Like Gboard: shift, delete, ?123, emoji, period and enter take the system accent
+            // colour (a light tone in light mode, a deep one in dark mode).
+            val res = context.resources
+            val a = if (dark) res.getColor(android.R.color.system_accent2_700, null) else res.getColor(android.R.color.system_accent1_100, null)
+            val ap = if (dark) res.getColor(android.R.color.system_accent2_600, null) else res.getColor(android.R.color.system_accent1_200, null)
+            // on glass the tint stays see-through, but solid enough to show the colour
+            val alpha = if (solidBg) 1f else maxOf(Color.alpha(keySpecial) / 255f, if (dark) 0.78f else 0.86f) * minOf(1f, keyAlpha * 1.15f)
+            fnKey = withAlpha(a or 0xFF000000.toInt(), alpha)
+            fnKeyPressed = withAlpha(ap or 0xFF000000.toInt(), alpha)
+        } catch (_: Throwable) {
+        }
     }
+
 
     /**
      * Glass colour, colour strength, glass darkening and key darkening applied to the floating

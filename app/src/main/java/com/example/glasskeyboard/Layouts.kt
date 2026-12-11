@@ -14,6 +14,9 @@ class Key(
 ) {
     val rect = RectF()
 
+    /** the period key on the bottom row: coloured like the function keys (as in Gboard) */
+    var fnPeriod = false
+
     /** Function keys get the darker glass, like on iOS. */
     val special: Boolean
         get() = when (type) {
@@ -21,6 +24,8 @@ class Key(
             else -> true
         }
 }
+
+/** the period key on the bottom row: coloured like the function keys (as in Gboard) */
 
 class KbRow(val keys: List<Key>, val pad: Float = 0f)
 
@@ -99,7 +104,7 @@ object Layouts {
         fun tg(w: Float) = Key(toggle.type, toggle.label, toggle.output, w)
         fun space(w: Float) = Key(KeyType.SPACE, "", " ", w)
         fun enter(w: Float) = Key(KeyType.ENTER, "", "\n", w)
-        val periodKey = Key(KeyType.CHAR, ".", ".", 1f, listOf(",", "?", "!", "…", ":", ";"))
+        val periodKey = Key(KeyType.CHAR, ".", ".", 1f, listOf(",", "?", "!", "…", ":", ";")).apply { fnPeriod = true }
         val keys = when (field) {
             FieldKind.EMAIL -> listOf(tg(1.25f), Key(KeyType.CHAR, "@", "@", 1.25f), space(5f), dotKey(hu, false), enter(1.5f))
             FieldKind.URL -> listOf(tg(1.25f), Key(KeyType.CHAR, "/", "/", 1.25f), space(5f), dotKey(hu, true), enter(1.5f))
@@ -116,7 +121,7 @@ object Layouts {
         val pops = if (url) {
             if (hu) listOf(".hu", ".com", ".eu", ".org", ".net") else listOf(".com", ".org", ".net", ".edu", ".hu")
         } else listOf(".hu", ".com", "…")
-        return Key(KeyType.CHAR, ".", ".", 1f, pops)
+        return Key(KeyType.CHAR, ".", ".", 1f, pops).apply { fnPeriod = true }
     }
 
     fun letters(hu: Boolean, accentRow: Boolean, field: FieldKind, numberRow: Boolean = false, period: Boolean = false): KbLayout {
