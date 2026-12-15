@@ -31,7 +31,25 @@ class KbRow(val keys: List<Key>, val pad: Float = 0f)
 
 enum class LayoutKind { LETTERS, SYMBOLS, MORE, NUMBER, PHONE }
 
-class KbLayout(val kind: LayoutKind, val rows: List<KbRow>)
+class KbLayout(val kind: LayoutKind, val rows: List<KbRow>) {
+    /** Whether [other] has exactly the same keys in the same places. */
+    fun sameKeys(other: KbLayout?): Boolean {
+        if (other == null || other.kind != kind || other.rows.size != rows.size) return false
+        for (r in rows.indices) {
+            val a = rows[r]
+            val b = other.rows[r]
+            if (a.pad != b.pad || a.keys.size != b.keys.size) return false
+            for (k in a.keys.indices) {
+                val x = a.keys[k]
+                val y = b.keys[k]
+                if (x.type != y.type || x.label != y.label || x.output != y.output || x.width != y.width ||
+                    x.popup != y.popup || x.fnPeriod != y.fnPeriod
+                ) return false
+            }
+        }
+        return true
+    }
+}
 
 enum class FieldKind { TEXT, EMAIL, URL }
 

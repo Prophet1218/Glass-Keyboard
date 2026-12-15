@@ -42,6 +42,29 @@ class PopupOverlay(context: Context) : View(context) {
     /** The keyboard changed (page, shift, theme): take a new snapshot next time glass needs it. */
     fun invalidateBackdrop() {
         backdropDirty = true
+        // take the snapshot while the keyboard is idle, not on the next key press (a full
+        // software render of the panel); only when a glass balloon or picker will need it
+        removeCallbacks(idleCapture)
+        captureTries = 0
+        if (previewGlass != 2 || popupGlass != 2) postDelayed(idleCapture, IDLE_CAPTURE_MS)
+    }
+
+    /** Whether the keyboard is still animating (its snapshot would catch it half-way). */
+    var busy: (() -> Boolean)? = null
+    private var captureTries = 0
+
+    private val idleCapture = object : Runnable {
+        override fun run() {
+            if (!backdropDirty || !isAttachedToWindow) return
+            // something is showing over the keys: leave it to the next key press, as before
+            if (previewText != null || popupItems.isNotEmpty()) return
+            // still opening or changing page: try again once the keys have settled
+            if (busy?.invoke() == true) {
+                if (++captureTries <= 6) postDelayed(this, IDLE_CAPTURE_MS)
+                return
+            }
+            ensureBackdrop()
+        }
     }
 
     private fun ensureBackdrop() {
@@ -611,3 +634,5 @@ class PopupOverlay(context: Context) : View(context) {
         if (again) postInvalidateOnAnimation()
     }
 }
+
+private const val IDLE_CAPTURE_MS = 300L

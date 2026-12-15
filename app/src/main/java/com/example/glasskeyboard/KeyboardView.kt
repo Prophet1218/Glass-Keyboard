@@ -48,7 +48,8 @@ class KeyboardView(context: Context, private val actions: KeyboardActions, priva
 
     var layout: KbLayout? = null
         set(v) {
-            if (field != null && field !== v) {
+            // the same keys again (a new field with the same layout): no morph animation
+            if (field != null && field !== v && !field!!.sameKeys(v)) {
                 layoutChangedAt = SystemClock.uptimeMillis()
                 if (animations) oldLayout = field
             }
@@ -264,6 +265,9 @@ class KeyboardView(context: Context, private val actions: KeyboardActions, priva
     private var labelAlpha = 255
     private var animating = false
     private var oldLayout: KbLayout? = null
+
+    /** Whether the keys are still morphing from the previous layout. */
+    val animatingLayout: Boolean get() = oldLayout != null
     private val switchMs get() = Anim.ms(260f)
     private val decel = android.view.animation.DecelerateInterpolator(1.8f)
     private val morphRect = RectF()

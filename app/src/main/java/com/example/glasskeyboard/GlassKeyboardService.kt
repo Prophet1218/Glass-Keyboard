@@ -135,6 +135,9 @@ class KeyboardRoot(context: Context, val panel: View, val overlay: View) : ViewG
 
     private var openAnim: ValueAnimator? = null
 
+    /** Whether the open animation is still running. */
+    val opening: Boolean get() = openAnim?.isRunning == true
+
     private fun parts(): List<View> {
         val g = panel as? ViewGroup ?: return listOf(panel)
         return List(g.childCount) { g.getChildAt(it) }
@@ -234,9 +237,20 @@ class GlassKeyboardService : InputMethodService(), KeyboardActions, EmojiActions
     private var audio: AudioManager? = null
 
     private val refreshRunnable = Runnable {
-        updateShift()
-        updateSuggestions()
+        // one read of the text before the cursor serves both the shift state and the suggestions
+        // (each read is a synchronous round trip to the app)
+        val before = lazy(LazyThreadSafetyMode.NONE) { textBefore() }
+        updateShift(before)
+        updateSuggestions(before)
     }
+
+    /** The field's selection as onUpdateSelection last reported it; -1 while it is not known. */
+    private var selStart = -1
+    private var selEnd = -1
+
+    /** The work queued on the worker for the suggestions, valid while [pendingSeq] is current. */
+    private var pendingKey: String? = null
+    private var pendingSeq = -1
     private val saveRunnable = Runnable { worker.execute { saveDicts() } }
     private val restoreSpaceLabel = Runnable { if (::kb.isInitialized) kb.spaceLabel = "" }
 
@@ -263,6 +277,15 @@ class GlassKeyboardService : InputMethodService(), KeyboardActions, EmojiActions
         vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         clips = ClipStore(prefs)
+        // read the learned words off the main thread now, not on the first key press
+        val first = lang
+        worker.execute {
+            try {
+                Shared.userDict(this, first)
+                Shared.userDict(this, if (first == "hu") "en" else "hu")
+            } catch (_: Exception) {
+            }
+        }
         // remember what gets copied (the active keyboard is allowed to read the clipboard)
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
         if (cm != null) {
@@ -384,6 +407,7 @@ class GlassKeyboardService : InputMethodService(), KeyboardActions, EmojiActions
         val r = KeyboardRoot(this, panel, overlay)
         root = r
         overlay.backdrop = { scale -> renderBackdrop(scale) }
+        overlay.busy = { r.opening || kb.animatingLayout || kb.alpha < 1f }
         // the strip below the sheet follows the sheet's size
         r.addOnLayoutChangeListener { _, l, t, rr, b, ol, ot, orr, ob ->
             window?.window?.decorView?.invalidate()
@@ -424,9 +448,31 @@ class GlassKeyboardService : InputMethodService(), KeyboardActions, EmojiActions
         return r
     }
 
+    /** What the current theme was built from: the theme is rebuilt only when this changes. */
+    private var themeKey: String? = null
+    private var themedRoot: View? = null
+
     private fun applyTheme() {
+        val accent = if (prefs.sysAccent && Build.VERSION.SDK_INT >= 31) try {
+            resources.getColor(android.R.color.system_accent1_100, null).toString() + "/" +
+                    resources.getColor(android.R.color.system_accent2_700, null)
+        } catch (_: Exception) {
+            ""
+        } else ""
+        val key = listOf(
+            prefs.theme, prefs.glassStyle, prefs.panelOpacity, prefs.keyOpacity, prefs.glass(), prefs.background,
+            prefs.keyRadius, prefs.panelRadius, prefs.sysAccent, accent,
+            resources.configuration.uiMode, resources.configuration.densityDpi, resources.configuration.fontScale,
+        ).joinToString("|")
+        // re-theming every panel on each field focus slowed the keyboard down: skip it when nothing changed
+        if (key == themeKey && root != null && themedRoot === root) {
+            theme?.let { styleNavBar(it) }
+            return
+        }
         val t = GlassTheme(this, prefs.theme, prefs.glassStyle, prefs.panelOpacity, prefs.keyOpacity, prefs.glass(), prefs.background, prefs.keyRadius.toFloat(), prefs.panelRadius.toFloat(), prefs.sysAccent)
         theme = t
+        themeKey = key
+        themedRoot = root
         if (root == null) return
         root?.theme = t
         kb.theme = t
@@ -619,6 +665,8 @@ class GlassKeyboardService : InputMethodService(), KeyboardActions, EmojiActions
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        selStart = info.initialSelStart
+        selEnd = info.initialSelEnd
         val langs = enabledLangs()
         if (lang !in langs) lang = langs[0]
         applyTheme()
@@ -722,6 +770,8 @@ class GlassKeyboardService : InputMethodService(), KeyboardActions, EmojiActions
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        selStart = newSelStart
+        selEnd = newSelEnd
         scheduleRefresh()
     }
 
@@ -986,38 +1036,67 @@ class GlassKeyboardService : InputMethodService(), KeyboardActions, EmojiActions
 
     // ------------------------------------------------------------------ suggestions
 
-    private fun updateSuggestions() {
+    /** Drops whatever suggestion work is still queued, so its result is not shown. */
+    private fun cancelPending() {
+        analyzeSeq++
+        pendingKey = null
+    }
+
+    /** Starts suggestion work for [key], or returns -1 when the same work is already queued. */
+    private fun queueSeq(key: String): Int {
+        if (pendingSeq == analyzeSeq && pendingKey == key) return -1
+        val seq = ++analyzeSeq
+        pendingKey = key
+        pendingSeq = seq
+        return seq
+    }
+
+    private fun updateSuggestions(textBeforeCursor: Lazy<String>? = null) {
         if (!::bar.isInitialized) return
         if (!suggestionsActive || layoutKind == LayoutKind.NUMBER || layoutKind == LayoutKind.PHONE) {
-            bar.clear(); return
+            cancelPending(); bar.clear(); return
         }
         val ic = currentInputConnection ?: return
-        val sel = ic.getSelectedText(0)
-        if (!sel.isNullOrEmpty()) {
-            bar.clear(); return
+        // the selection is known from onUpdateSelection; ask the app only when it is not
+        val selected = if (selStart >= 0 && selEnd >= 0) selStart != selEnd else !ic.getSelectedText(0).isNullOrEmpty()
+        if (selected) {
+            cancelPending(); bar.clear(); return
         }
-        val before = textBefore()
+        val before = textBeforeCursor?.value ?: textBefore()
         val word = extractWord(before)
         val beforeWord = before.substring(0, before.length - word.length)
         val prev = prevWord(beforeWord)
         val eng = engine()
-        val seq = ++analyzeSeq
         if (word.isEmpty()) {
             cached = null
             if (before.isNotEmpty() && !before.last().isWhitespace() && !sentenceStart(before)) {
-                bar.clear(); return
+                cancelPending(); bar.clear(); return
             }
             val start = sentenceStart(beforeWord)
+            val seq = queueSeq("p|$prev|$start")
+            if (seq < 0) return
             worker.execute {
                 // only what was learned from you: otherwise the toolbar stays
                 val p = eng.predict(prev, start, 3, false)
                 main.post {
-                    if (seq == analyzeSeq) bar.set(p.map { Candidate(it) })
+                    if (seq == analyzeSeq) {
+                        pendingKey = null
+                        bar.set(p.map { Candidate(it) })
+                    }
                 }
             }
             return
         }
         val allow = correctionAllowed(word, beforeWord)
+        val c = cached
+        if (c != null && c.word == word && c.prev == prev && c.allow == allow) {
+            // the same word again (e.g. the selection update right after a key): nothing new to work out
+            cancelPending()
+            showResult(word, c.result)
+            return
+        }
+        val seq = queueSeq("a|$word|$prev|$allow")
+        if (seq < 0) return
         worker.execute {
             // typing fast: a newer letter already queued its own analysis, skip this one
             if (seq != analyzeSeq) return@execute
@@ -1027,6 +1106,7 @@ class GlassKeyboardService : InputMethodService(), KeyboardActions, EmojiActions
                 null
             }
             main.post {
+                if (seq == analyzeSeq) pendingKey = null
                 if (seq == analyzeSeq && r != null) {
                     cached = Analysis(word, prev, allow, r)
                     showResult(word, r)
@@ -1341,18 +1421,18 @@ class GlassKeyboardService : InputMethodService(), KeyboardActions, EmojiActions
 
     // ------------------------------------------------------------------ shift & layouts
 
-    private fun updateShift() {
+    private fun updateShift(textBeforeCursor: Lazy<String>? = null) {
         if (!::kb.isInitialized || layoutKind != LayoutKind.LETTERS || shift == 2 || gifQuery != null) return
-        shift = if (shouldCap()) 1 else 0
+        shift = if (shouldCap(textBeforeCursor)) 1 else 0
         kb.shift = shift
     }
 
-    private fun shouldCap(): Boolean {
+    private fun shouldCap(textBeforeCursor: Lazy<String>? = null): Boolean {
         val ei = currentInputEditorInfo ?: return false
         val t = ei.inputType
         if (t and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
         if (t and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0) return true
-        val before = textBefore(32)
+        val before = textBeforeCursor?.value?.takeLast(32) ?: textBefore(32)
         if (t and InputType.TYPE_TEXT_FLAG_CAP_WORDS != 0) return before.isEmpty() || before.last().isWhitespace()
         if (!capsAllowed) return false
         if (before.isNotEmpty() && !before.last().isWhitespace()) return false
